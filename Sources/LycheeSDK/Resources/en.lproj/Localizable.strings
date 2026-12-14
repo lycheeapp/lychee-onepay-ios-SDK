@@ -11,3 +11,6 @@
 "payment_success" = "Payment Success!";
 "your_payment_of_has_been_successfully_done" = "Your payment of %1$@ has been successfully completed.";
 "button_done" = "Done";
+"error_payment_failed" = "The payment could not be completed";
+"payment_not_confirmed" = "Payment Not Confirmed";
+"error_payment_not_confirmed" = "We could not confirm the payment. Check with the store before trying again.";

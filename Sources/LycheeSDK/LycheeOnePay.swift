@@ -4,33 +4,25 @@ import UIKit
 public class LycheeOnePay: @unchecked Sendable {
     public static let shared = LycheeOnePay()
 
-    private var apiKey: String?
-    private var secretKey: String?
     private var storeName: String?
     private var storeLogo: UIImage?
-    private var baseUrl: String?
-    private let versionName = "1.0.0"
-    private var isInitialized = false
+    private var paymentHandler: LycheePaymentHandler?
+    private let versionName = "2.0.0"
 
     private init() {}
 
     public func initialize(
-        apiKey: String,
-        secretKey: String,
         storeName: String,
-        baseUrl: String,
-        storeLogo: UIImage? = nil
+        storeLogo: UIImage? = nil,
+        paymentHandler: @escaping LycheePaymentHandler
     ) {
-        self.apiKey = apiKey
-        self.secretKey = secretKey
         self.storeName = storeName
         self.storeLogo = storeLogo
-        self.baseUrl = baseUrl
-        self.isInitialized = true
+        self.paymentHandler = paymentHandler
     }
 
     private func checkInitialization() {
-        if !isInitialized {
+        if paymentHandler == nil {
             fatalError(
                 "LycheeOnePay is not initialized. Call initialize() first."
             )
@@ -40,16 +32,6 @@ public class LycheeOnePay: @unchecked Sendable {
     public func getVersionName() -> String {
         checkInitialization()
         return versionName
-    }
-
-    public func getApiKey() -> String {
-        checkInitialization()
-        return apiKey ?? ""
-    }
-
-    public func getSecretKey() -> String {
-        checkInitialization()
-        return secretKey ?? ""
     }
 
     public func getStoreName() -> String {
@@ -62,13 +44,8 @@ public class LycheeOnePay: @unchecked Sendable {
         return storeLogo
     }
 
-    public func getBaseUrl() -> String {
+    func getPaymentHandler() -> LycheePaymentHandler {
         checkInitialization()
-        if !isInitialized {
-            fatalError(
-                "LycheeOnePay is not initialized. Call initialize() first."
-            )
-        }
-        return baseUrl ?? ""
+        return paymentHandler!
     }
 }

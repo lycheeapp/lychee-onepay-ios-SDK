@@ -11,3 +11,6 @@
 "payment_success" = "تم الدفع بنجاح!";
 "your_payment_of_has_been_successfully_done" = "تمت عملية الدفع الخاصة بك بمبلغ %1$@ بنجاح.";
 "button_done" = "تم";
+"error_payment_failed" = "تعذّر إتمام عملية الدفع";
+"payment_not_confirmed" = "لم يتم تأكيد الدفع";
+"error_payment_not_confirmed" = "لم نتمكن من تأكيد عملية الدفع. تحقّق من المتجر قبل المحاولة مرة أخرى.";
