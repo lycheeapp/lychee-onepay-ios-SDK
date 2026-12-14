@@ -1,46 +1,49 @@
-
 # Lychee OnePay iOS SDK
 
-Lychee OnePay is a lightweight payment library designed to simplify the integration of payment functionality into your iOS apps. This SDK is available as a Swift Package and can be easily integrated into your project.
+A payment screen where your customer types a OnePay voucher code. **Your server** does the payment.
 
----
+## How it works
+
+```
+This screen                   Your server                      Lychee
+    |  paymentHandler(code)         |                               |
+    |------------------------------>|  sign, POST /public/one-pay/pay
+    |                               |------------------------------>|
+    |                               |<------------------------------|
+    |   paid / refused              |                               |
+    |<------------------------------|                               |
+```
+
+The SDK never sees your API key or secret. Keep both on your server: anything inside an app can be read by
+whoever has the app. Ask Lychee for the OnePay merchant API guide (server to server) to write the server part.
 
 ## Installation
 
-To add Lychee OnePay to your iOS project, follow these steps:
+In Xcode, **File > Add Package Dependencies...** and enter:
 
-1. Open your Xcode project.
-2. Navigate to **File > Add Packages...**.
-3. Enter the following URL in the search bar:
-   ```
-   https://bitbucket.org/lychee-tm/lychee-onepay-ios-sdk/src/main/
-   ```
-4. Select the appropriate version or branch and click **Add Package**.
-5. Add the package to your desired target(s).
+```
+https://github.com/lycheeapp/lychee-onepay-ios-SDK
+```
 
----
-
-## Setting Up Environment Variables
-
-Before initializing the library, securely store your `apiKey` and `apiSecret` as environment variables or configuration files. These keys are critical for authentication and should not be hardcoded into the app.
-
----
+Requires iOS 15 or later.
 
 ## Initialization
 
-Initialize the Lychee OnePay SDK in your app's startup sequence. Below is an example of how to set up the SDK in a SwiftUI app:
-
 ```swift
+import SwiftUI
+import LycheeSDK
+
 @main
 struct SampleApp: App {
     init() {
         LycheeOnePay.shared.initialize(
-            apiKey: "<Your API Key>",
-            secretKey: "<Your Secret Key>",
-            storeName: "<Your Store Name>",
-            baseUrl: "<Base URL obtained from Lychee>",
-            storeLogo: UIImage(named: "store-logo") // Optional
-        )
+            storeName: "Your Store Name",
+            storeLogo: UIImage(named: "store-logo")   // optional
+        ) { voucherCode in
+            // Your own API call to your own server.
+            let answer = try await MyApi.payWithLychee(voucherCode)
+            return answer.paid ? .paid : .refused(message: answer.message)
+        }
     }
 
     var body: some Scene {
@@ -51,96 +54,40 @@ struct SampleApp: App {
 }
 ```
 
-Make sure to replace `<Your API Key>`, `<Your Secret Key>`, `<Your Store Name>`, and `<Base URL obtained from Lychee>` with the actual values.
-
----
-
-## Usage Example
-
-Lychee OnePay provides a ready-to-use payment view, `LycheePaymentView`. Here's an example of how you can use it in your SwiftUI app to handle payments:
+## Showing the payment screen
 
 ```swift
-import SwiftUI
-import LycheeSDK
-
-struct AmountEntryView: View {
-    @State private var amount: String = ""
-    @State private var showPaymentView = false
-    @State private var paymentAmount: Double = 0.0
-    @State private var showAlert = false
-    @State private var alertMessage = ""
-
-    var body: some View {
-        VStack(spacing: 20) {
-            TextField("Enter amount", text: $amount)
-                .keyboardType(.decimalPad)
-                .textFieldStyle(RoundedBorderTextFieldStyle())
-                .padding()
-                .onChange(of: amount) { newValue in
-                    let filtered = newValue.filter { "0123456789.".contains($0) }
-                    let decimalCount = filtered.filter { $0 == "." }.count
-                    if decimalCount <= 1 {
-                        amount = filtered
-                    } else {
-                        amount = String(filtered.dropLast())
-                    }
-                    if let validAmount = Double(amount) {
-                        paymentAmount = validAmount
-                    }
-                }
-
-            Button(action: {
-                if paymentAmount > 0 {
-                    showPaymentView = true
-                }
-            }) {
-                Text("Pay Now")
-                    .frame(maxWidth: .infinity)
-                    .padding()
-                    .background(Color.blue)
-                    .foregroundColor(.white)
-                    .cornerRadius(10)
-            }
-            .padding()
-            .disabled(amount.isEmpty || paymentAmount == 0.0)
-
-            Spacer()
+.fullScreenCover(isPresented: $showPaymentView) {
+    LycheePaymentView(amount: paymentAmount) { status in
+        switch status {
+        case .success:
+            print("Paid")
+        case .cancelled:
+            print("Cancelled")
         }
-        .fullScreenCover(isPresented: $showPaymentView) {
-            LycheePaymentView(amount: paymentAmount) { status in
-                DispatchQueue.main.async {
-                    switch status {
-                    case .success:
-                        alertMessage = "Payment successful!"
-                    case .cancelled:
-                        alertMessage = "Payment was cancelled."
-                    }
-                    showAlert = true
-                }
-            }
-        }
-        .alert(isPresented: $showAlert) {
-            Alert(title: Text("Payment Result"), message: Text(alertMessage), dismissButton: .default(Text("OK")))
-        }
-        .padding()
-        .navigationTitle("Enter Amount")
     }
 }
 ```
 
-This example demonstrates how to:
-- Accept a payment amount from the user.
-- Use `LycheePaymentView` to initiate a payment.
-- Handle the result of the payment (`success` or `cancelled`).
+## What the handler returns
 
----
+| Your handler | The customer sees |
+|---|---|
+| returns `.paid` | The success screen |
+| returns `.refused(message:)` | Your message |
+| returns `.unconfirmed`, or throws | The payment could not be confirmed, check with the store |
 
-## Contribution
+Use `.unconfirmed` (or throw) when you do not know whether the money moved: no answer, or a server error.
 
-If you'd like to contribute to Lychee OnePay, feel free to fork the repository and submit a pull request. For major changes, please open an issue to discuss your ideas.
+## On your server
 
----
+- **Take the amount from your own order**, never from what the app sends.
+- Answer "paid" only when Lychee answers status `700`.
+- Use one `Idempotency-Key` per order. When you got no answer, or an HTTP 500, send the payment again with the
+  same key, amount and code; it is not charged twice.
 
-## License
+## Upgrading from version 1
 
-Lychee OnePay is available under the [License Name]. See the `LICENSE` file for more information.
+`initialize` no longer takes `apiKey`, `secretKey` or `baseUrl`. Remove them, pass a payment handler, and **ask
+Lychee for a new API key**: a secret that shipped inside an app is no longer secret. Lychee stops accepting the
+old signature after 30 June 2027.

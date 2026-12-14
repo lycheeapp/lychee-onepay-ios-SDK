@@ -11,6 +11,7 @@ public struct LycheePaymentView: View {
     @State private var showPaymentSuccess = false
     @State private var showAlert = false
     @State private var alertMessage = ""
+    @State private var alertTitle = "payment_error"
     @State private var storeName: String = "Loading..."
     @State private var storeLogo: UIImage? = nil
     @State private var isLoading = false
@@ -179,7 +180,7 @@ public struct LycheePaymentView: View {
                 .onAppear(perform: loadStoreInfo)
                 .alert(isPresented: $showAlert) {
                     Alert(
-                        title: Text("payment_error".localized),
+                        title: Text(alertTitle.localized),
                         message: Text(alertMessage),
                         dismissButton: .default(Text("button_done".localized))
                     )
@@ -203,24 +204,35 @@ public struct LycheePaymentView: View {
     }
 
     private func processPayment() {
+        guard !isLoading else { return }
         isLoading = true
-        PaymentUtils.submitPayment(
-            voucherCode: voucherCode,
-            amount: paymentAmount,
-            onSuccess: {
-                DispatchQueue.main.async {
-                    self.isLoading = false
-                    self.showPaymentSuccess = true
-                }
-            },
-            onFailure: { error in
-                DispatchQueue.main.async {
-                    self.isLoading = false
-                    self.alertMessage = error
-                    self.showAlert = true
-                }
+        let code = voucherCode.trimmingCharacters(in: .whitespacesAndNewlines)
+        let pay = LycheeOnePay.shared.getPaymentHandler()
+
+        Task { @MainActor in
+            let result: LycheePaymentResult
+            do {
+                result = try await pay(code)
+            } catch {
+                result = .unconfirmed
             }
-        )
+            isLoading = false
+
+            switch result {
+            case .paid:
+                showPaymentSuccess = true
+            case .refused(let message):
+                showError(title: "payment_error", message: message ?? "error_payment_failed".localized)
+            case .unconfirmed:
+                showError(title: "payment_not_confirmed", message: "error_payment_not_confirmed".localized)
+            }
+        }
+    }
+
+    private func showError(title: String, message: String) {
+        alertTitle = title
+        alertMessage = message
+        showAlert = true
     }
 
     private func loadStoreInfo() {
